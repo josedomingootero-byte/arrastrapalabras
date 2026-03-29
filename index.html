@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador de Actividad: Arrastrar Palabras</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .drop-zone {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-width: 100px;
+            min-height: 36px;
+            border-bottom: 2px solid #cbd5e1;
+            margin: 0 4px;
+            vertical-align: middle;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+        .drop-zone.drag-over { background-color: #f1f5f9; border-bottom-color: #3b82f6; }
+        .word-card { cursor: grab; transition: all 0.2s; user-select: none; }
+        .word-card:active { cursor: grabbing; }
+        .correct { background-color: #dcfce7 !important; border-color: #22c55e !important; color: #166534; }
+        .incorrect { background-color: #fee2e2 !important; border-color: #ef4444 !important; color: #991b1b; }
+        .correction-label { font-size: 0.7rem; font-weight: bold; color: #ef4444; margin-top: 1px; display: none; }
+        .incorrect .correction-label { display: block; }
+        
+        /* Estilos del Editor */
+        .tab-btn.active { border-bottom: 3px solid #4f46e5; color: #4f46e5; }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen font-sans p-4 md:p-8">
+
+    <div class="max-w-5xl mx-auto bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200">
+        <!-- Navegación de Pestañas y Archivo -->
+        <div class="flex flex-wrap border-b border-slate-200 bg-slate-50 items-center">
+            <button onclick="switchTab('editor')" id="tab-editor" class="tab-btn active px-6 py-4 font-bold text-slate-500 transition-all">1. Configurar</button>
+            <button onclick="switchTab('preview')" id="tab-preview" class="tab-btn px-6 py-4 font-bold text-slate-500 transition-all">2. Vista Previa</button>
+            
+            <div class="flex items-center gap-2 ml-auto px-4 py-2">
+                <!-- Botones de Guardar/Abrir -->
+                <button onclick="saveProject()" class="p-2 text-slate-600 hover:bg-slate-200 rounded-lg transition-colors flex items-center gap-1 text-sm font-semibold" title="Guardar proyecto localmente">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                    Guardar
+                </button>
+                <button onclick="document.getElementById('file-input').click()" class="p-2 text-slate-600 hover:bg-slate-200 rounded-lg transition-colors flex items-center gap-1 text-sm font-semibold" title="Cargar proyecto guardado">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                    Abrir
+                </button>
+                <input type="file" id="file-input" class="hidden" accept=".json" onchange="loadProject(event)">
+
+                <div class="w-px h-6 bg-slate-300 mx-1"></div>
+
+                <button onclick="exportCode()" class="px-4 py-2 bg-indigo-600 text-white font-bold hover:bg-indigo-700 transition-all flex items-center gap-2 rounded-xl text-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                    Exportar
+                </button>
+            </div>
+        </div>
+
+        <!-- SECCIÓN EDITOR -->
+        <div id="section-editor" class="p-8 md:p-12">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-indigo-500"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+                        Ajustes Generales
+                    </h2>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-600 mb-1">Título de la Actividad</label>
+                            <input type="text" id="input-title" class="w-full p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none" value="Desafío de Conceptos">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-600 mb-1">Instrucciones</label>
+                            <textarea id="input-instr" class="w-full p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none" rows="2">Arrastra las palabras a los espacios correctos. Haz clic en una palabra colocada para devolverla al banco.</textarea>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-600 mb-1">Palabras Distractoras (Separadas por comas)</label>
+                            <input type="text" id="input-distractors" class="w-full p-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="Venus, Marte, Galaxia" value="Venus, Gravedad">
+                            <p class="text-xs text-slate-400 mt-1">Estas aparecerán en el banco pero no tienen hueco en el texto.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <h2 class="text-xl font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-indigo-500"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+                        Contenido del Texto
+                    </h2>
+                    <p class="text-xs font-medium text-amber-600 bg-amber-50 p-3 rounded-lg mb-4">
+                        💡 Escribe tu texto y encierra entre corchetes dobles <b>[[la palabra]]</b> que quieras ocultar.
+                    </p>
+                    <textarea id="input-text" class="w-full p-4 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none font-mono text-sm leading-relaxed" rows="10">El [[Sol]] es la estrella central de nuestro sistema planetario. La Tierra realiza un movimiento de [[rotación]] sobre su propio eje, lo que da lugar al día y la noche. Por otro lado, el movimiento de [[traslación]] alrededor del astro rey determina las estaciones del año. La [[Luna]] es el único satélite natural de nuestro planeta.</textarea>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECCIÓN VISTA PREVIA -->
+        <div id="section-preview" class="p-8 md:p-12 hidden">
+            <header class="mb-8 text-center">
+                <h1 id="view-title" class="text-3xl font-bold text-slate-800 mb-2"></h1>
+                <p id="view-instr" class="text-slate-500"></p>
+            </header>
+
+            <div id="exercise-container" class="text-lg leading-relaxed text-slate-700 mb-10 p-8 bg-slate-50 rounded-2xl border border-slate-100 shadow-inner min-h-[100px]"></div>
+
+            <div class="mb-10">
+                <h2 class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">Banco de Palabras</h2>
+                <div id="word-bank" class="flex flex-wrap gap-3"></div>
+            </div>
+
+            <div class="border-t border-slate-100 pt-8">
+                <div id="feedback-area" class="hidden mb-6 p-6 rounded-2xl border text-center transition-all animate-in fade-in zoom-in duration-300">
+                    <p id="feedback-text" class="font-bold text-xl"></p>
+                    <p id="correction-summary" class="mt-1 text-sm opacity-80"></p>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                    <button id="reset-btn" class="px-6 py-3 rounded-xl border border-slate-300 text-slate-600 font-bold hover:bg-slate-50 transition-all">Reiniciar</button>
+                    <button id="check-btn" class="px-10 py-3 rounded-xl bg-indigo-600 text-white font-bold shadow-lg hover:bg-indigo-700 transition-all active:scale-95">Comprobar Resultados</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE EXPORTACIÓN -->
+    <div id="export-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl p-8 max-w-2xl w-full shadow-2xl">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-bold text-slate-800">Exportar para eXeLearning</h3>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+            <p class="text-slate-600 mb-4 text-sm">Copia este código y pégalo en un iDevice de tipo <b>"Sitio web externo"</b> o en un iDevice de <b>"Texto"</b> usando el botón de <b>"Código fuente"</b>.</p>
+            <textarea id="output-code" readonly class="w-full h-64 p-4 font-mono text-xs bg-slate-50 border border-slate-200 rounded-xl mb-6 focus:outline-none"></textarea>
+            <div class="flex gap-4">
+                <button onclick="copyToClipboard()" id="copy-btn" class="flex-1 bg-emerald-600 text-white font-bold py-3 rounded-xl hover:bg-emerald-700 transition-all">Copiar Código</button>
+                <button onclick="closeModal()" class="flex-1 bg-slate-100 text-slate-600 font-bold py-3 rounded-xl hover:bg-slate-200 transition-all">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentData = {};
+
+        // --- GESTIÓN DE PESTAÑAS ---
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('tab-' + tab).classList.add('active');
+            
+            if(tab === 'editor') {
+                document.getElementById('section-editor').classList.remove('hidden');
+                document.getElementById('section-preview').classList.add('hidden');
+            } else {
+                updateDataFromInputs();
+                buildActivity();
+                document.getElementById('section-editor').classList.add('hidden');
+                document.getElementById('section-preview').classList.remove('hidden');
+            }
+        }
+
+        function updateDataFromInputs() {
+            currentData = {
+                title: document.getElementById('input-title').value,
+                instructions: document.getElementById('input-instr').value,
+                distractors: document.getElementById('input-distractors').value.split(',').map(s => s.trim()).filter(s => s !== ""),
+                rawText: document.getElementById('input-text').value
+            };
+        }
+
+        // --- GUARDAR Y ABRIR PROYECTO ---
+        function saveProject() {
+            updateDataFromInputs();
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(currentData));
+            const downloadAnchorNode = document.createElement('a');
+            downloadAnchorNode.setAttribute("href", dataStr);
+            downloadAnchorNode.setAttribute("download", `proyecto_arrastrar_${currentData.title.replace(/\s+/g, '_')}.json`);
+            document.body.appendChild(downloadAnchorNode);
+            downloadAnchorNode.click();
+            downloadAnchorNode.remove();
+        }
+
+        function loadProject(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    document.getElementById('input-title').value = data.title || "";
+                    document.getElementById('input-instr').value = data.instructions || "";
+                    document.getElementById('input-distractors').value = (data.distractors || []).join(", ");
+                    document.getElementById('input-text').value = data.rawText || "";
+                    
+                    // Resetear el input de archivo
+                    event.target.value = '';
+                    
+                    // Volver al editor si estaba en vista previa
+                    switchTab('editor');
+                    
+                    // Feedback visual
+                    const msg = document.createElement('div');
+                    msg.className = "fixed bottom-4 right-4 bg-emerald-600 text-white px-6 py-3 rounded-xl shadow-lg z-50 animate-bounce";
+                    msg.innerText = "¡Proyecto cargado con éxito!";
+                    document.body.appendChild(msg);
+                    setTimeout(() => msg.remove(), 3000);
+
+                } catch (err) {
+                    console.error("Error al cargar el archivo", err);
+                    alert("El archivo seleccionado no es un proyecto válido.");
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // --- CONSTRUCCIÓN DE LA ACTIVIDAD ---
+        function buildActivity() {
+            const container = document.getElementById('exercise-container');
+            const bank = document.getElementById('word-bank');
+            const title = document.getElementById('view-title');
+            const instr = document.getElementById('view-instr');
+            
+            title.innerText = currentData.title;
+            instr.innerText = currentData.instructions;
+            container.innerHTML = "";
+            bank.innerHTML = "";
+            document.getElementById('feedback-area').classList.add('hidden');
+
+            const regex = /\[\[(.*?)\]\]/g;
+            let lastIndex = 0;
+            let match;
+            let answers = [];
+            let htmlContent = '';
+
+            while ((match = regex.exec(currentData.rawText)) !== null) {
+                htmlContent += currentData.rawText.substring(lastIndex, match.index);
+                const answer = match[1];
+                answers.push(answer);
+                htmlContent += `<span class="drop-zone rounded-t-lg px-2" data-answer="${answer}"></span>`;
+                lastIndex = regex.lastIndex;
+            }
+            htmlContent += currentData.rawText.substring(lastIndex);
+            container.innerHTML = htmlContent;
+
+            let allWords = [...new Set([...answers, ...currentData.distractors])];
+            allWords.sort(() => Math.random() - 0.5);
+
+            allWords.forEach(word => {
+                const card = document.createElement('div');
+                card.className = "word-card bg-white border border-slate-200 px-4 py-2 rounded-xl shadow-sm text-slate-700 font-semibold hover:shadow-md hover:-translate-y-0.5 border-b-2 border-b-slate-300";
+                card.draggable = true;
+                card.innerText = word;
+                card.addEventListener('dragstart', (e) => {
+                    e.dataTransfer.setData('text/plain', word);
+                    card.classList.add('opacity-40');
+                });
+                card.addEventListener('dragend', () => card.classList.remove('opacity-40'));
+                bank.appendChild(card);
+            });
+
+            setupDropZones();
+        }
+
+        function setupDropZones() {
+            const zones = document.querySelectorAll('.drop-zone');
+            zones.forEach(zone => {
+                zone.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    if (!zone.classList.contains('correct')) zone.classList.add('drag-over');
+                });
+                zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+                zone.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    zone.classList.remove('drag-over');
+                    if (zone.classList.contains('correct')) return;
+
+                    const wordText = e.dataTransfer.getData('text/plain');
+                    const existing = zone.querySelector('.main-text');
+                    if (existing) returnWordToBank(existing.innerText);
+
+                    zone.innerHTML = `<span class="main-text">${wordText}</span>`;
+                    zone.classList.add('bg-indigo-50', 'border-indigo-300', 'font-bold', 'text-indigo-800');
+                    hideFromBank(wordText);
+                });
+
+                zone.addEventListener('click', () => {
+                    const mainText = zone.querySelector('.main-text');
+                    if (mainText && !zone.classList.contains('correct')) {
+                        returnWordToBank(mainText.innerText);
+                        zone.innerHTML = "";
+                        zone.classList.remove('bg-indigo-50', 'border-indigo-300', 'font-bold', 'text-indigo-800', 'incorrect');
+                    }
+                });
+            });
+        }
+
+        function returnWordToBank(text) {
+            const cards = document.querySelectorAll('.word-card');
+            for (let card of cards) {
+                if (card.innerText === text && card.style.display === 'none') {
+                    card.style.display = 'block';
+                    break;
+                }
+            }
+        }
+
+        function hideFromBank(text) {
+            const cards = document.querySelectorAll('.word-card');
+            for (let card of cards) {
+                if (card.innerText === text && card.style.display !== 'none') {
+                    card.style.display = 'none';
+                    break;
+                }
+            }
+        }
+
+        // --- COMPROBACIÓN (Preview) ---
+        document.getElementById('check-btn').addEventListener('click', () => {
+            const zones = document.querySelectorAll('.drop-zone');
+            let correct = 0;
+            
+            zones.forEach(zone => {
+                const userWord = zone.querySelector('.main-text')?.innerText || "";
+                const correctWord = zone.getAttribute('data-answer');
+                zone.querySelectorAll('.correction-label').forEach(l => l.remove());
+
+                if (userWord.toLowerCase() === correctWord.toLowerCase()) {
+                    zone.classList.add('correct');
+                    zone.classList.remove('incorrect', 'bg-indigo-50');
+                    correct++;
+                } else {
+                    zone.classList.add('incorrect');
+                    zone.classList.remove('correct', 'bg-indigo-50');
+                    const label = document.createElement('span');
+                    label.className = 'correction-label';
+                    label.innerText = `✓ ${correctWord}`;
+                    zone.appendChild(label);
+                }
+            });
+
+            const fb = document.getElementById('feedback-area');
+            const ft = document.getElementById('feedback-text');
+            fb.className = "mb-6 p-6 rounded-2xl border text-center transition-all block";
+            
+            if (correct === zones.length) {
+                fb.classList.add('bg-emerald-50', 'text-emerald-800', 'border-emerald-200');
+                ft.innerText = "¡Excelente! Has acertado todo. 🌟";
+            } else {
+                fb.classList.add('bg-rose-50', 'text-rose-800', 'border-rose-200');
+                ft.innerText = `Has obtenido ${correct} de ${zones.length}.`;
+            }
+        });
+
+        document.getElementById('reset-btn').addEventListener('click', buildActivity);
+
+        // --- EXPORTACIÓN ---
+        function exportCode() {
+            updateDataFromInputs();
+            const modal = document.getElementById('export-modal');
+            const output = document.getElementById('output-code');
+            
+            const finalHTML = `<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>${currentData.title}</title>
+    <script src="https://cdn.tailwindcss.com"><\/script>
+    <style>
+        .drop-zone { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-width: 100px; min-height: 36px; border-bottom: 2px solid #cbd5e1; margin: 0 4px; vertical-align: middle; transition: all 0.3s ease; position: relative; }
+        .drop-zone.drag-over { background-color: #f1f5f9; border-bottom-color: #4f46e5; }
+        .word-card { cursor: grab; transition: all 0.2s; user-select: none; border-bottom: 3px solid #cbd5e1; }
+        .correct { background-color: #dcfce7 !important; border-color: #22c55e !important; color: #166534; }
+        .incorrect { background-color: #fee2e2 !important; border-color: #ef4444 !important; color: #991b1b; }
+        .correction-label { font-size: 0.7rem; font-weight: bold; color: #ef4444; margin-top: 1px; display: none; }
+        .incorrect .correction-label { display: block; }
+    </style>
+</head>
+<body class="bg-white p-4">
+    <div class="max-w-4xl mx-auto border border-slate-100 rounded-3xl p-6 md:p-10 shadow-sm">
+        <header class="mb-8 text-center">
+            <h1 class="text-2xl md:text-3xl font-bold text-slate-800 mb-2">${currentData.title}</h1>
+            <p class="text-slate-500">${currentData.instructions}</p>
+        </header>
+        <div id="exe-container" class="text-lg leading-relaxed text-slate-700 mb-10 p-6 bg-slate-50 rounded-2xl border border-slate-100 min-h-[100px]">
+            ${generatePlayerText()}
+        </div>
+        <div class="mb-8">
+            <h2 class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3">Banco de Palabras</h2>
+            <div id="exe-word-bank" class="flex flex-wrap gap-2"></div>
+        </div>
+        <div id="exe-feedback" class="hidden mb-6 p-4 rounded-xl border text-center font-bold"></div>
+        <div class="flex gap-3 justify-center">
+            <button onclick="location.reload()" class="px-5 py-2 rounded-xl border border-slate-300 text-slate-600 font-bold hover:bg-slate-50 transition-colors">Reiniciar</button>
+            <button id="exe-check-btn" class="px-8 py-2 rounded-xl bg-indigo-600 text-white font-bold shadow-md hover:bg-indigo-700 transition-all">Comprobar</button>
+        </div>
+    </div>
+    <script>
+        const bank = document.getElementById('exe-word-bank');
+        let draggedWord = null;
+        const words = ${JSON.stringify(getAllWordsMixed())};
+        words.forEach(w => {
+            const div = document.createElement('div');
+            div.className = "word-card bg-white border border-slate-200 px-4 py-1.5 rounded-lg text-slate-700 font-semibold";
+            div.draggable = true; div.innerText = w;
+            div.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text', w); div.classList.add('opacity-40'); draggedWord = div; });
+            div.addEventListener('dragend', () => div.classList.remove('opacity-40'));
+            bank.appendChild(div);
+        });
+        document.querySelectorAll('.drop-zone').forEach(zone => {
+            zone.addEventListener('dragover', e => { e.preventDefault(); if(!zone.classList.contains('correct')) zone.classList.add('drag-over'); });
+            zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+            zone.addEventListener('drop', e => {
+                e.preventDefault(); zone.classList.remove('drag-over');
+                const text = e.dataTransfer.getData('text');
+                const prev = zone.querySelector('span');
+                if(prev) returnToBank(prev.innerText);
+                zone.innerHTML = '<span class="main-text">' + text + '</span>';
+                zone.className = "drop-zone rounded-t-lg px-2 bg-indigo-50 border-indigo-300 font-bold text-indigo-800";
+                if(draggedWord) draggedWord.style.display = 'none';
+            });
+            zone.addEventListener('click', () => {
+                const s = zone.querySelector('span');
+                if(s && !zone.classList.contains('correct')) { returnToBank(s.innerText); zone.innerHTML = ""; zone.className = "drop-zone rounded-t-lg px-2"; }
+            });
+        });
+        function returnToBank(t) {
+            const cards = document.querySelectorAll('.word-card');
+            for(let c of cards) { if(c.innerText === t && c.style.display === 'none') { c.style.display = 'block'; break; } }
+        }
+        document.getElementById('exe-check-btn').addEventListener('click', () => {
+            const zones = document.querySelectorAll('.drop-zone'); let ok = 0;
+            zones.forEach(z => {
+                const user = z.querySelector('.main-text')?.innerText || "";
+                const correct = z.getAttribute('data-answer');
+                z.querySelectorAll('.correction-label').forEach(l => l.remove());
+                if(user.toLowerCase() === correct.toLowerCase()) { z.className = "drop-zone rounded-t-lg px-2 correct"; ok++; }
+                else { 
+                    z.className = "drop-zone rounded-t-lg px-2 incorrect";
+                    const l = document.createElement('span'); l.className = "correction-label"; l.innerText = "✓ " + correct;
+                    z.appendChild(l);
+                }
+            });
+            const fb = document.getElementById('exe-feedback'); fb.className = "block mb-6 p-4 rounded-xl border font-bold text-center " + (ok === zones.length ? "bg-green-50 text-green-700 border-green-200" : "bg-red-50 text-red-700 border-red-200");
+            fb.innerText = ok === zones.length ? "¡Excelente! Has acertado todo." : "Has acertado " + ok + " de " + zones.length;
+        });
+    <\/script>
+</body>
+</html>`;
+            output.value = finalHTML;
+            modal.classList.remove('hidden');
+        }
+
+        function generatePlayerText() {
+            const regex = /\[\[(.*?)\]\]/g;
+            let lastIndex = 0, match, html = '';
+            while ((match = regex.exec(currentData.rawText)) !== null) {
+                html += currentData.rawText.substring(lastIndex, match.index);
+                html += `<span class="drop-zone rounded-t-lg px-2" data-answer="${match[1]}"></span>`;
+                lastIndex = regex.lastIndex;
+            }
+            html += currentData.rawText.substring(lastIndex);
+            return html;
+        }
+
+        function getAllWordsMixed() {
+            const regex = /\[\[(.*?)\]\]/g;
+            let words = []; let match;
+            while ((match = regex.exec(currentData.rawText)) !== null) { words.push(match[1]); }
+            return [...new Set([...words, ...currentData.distractors])].sort(() => Math.random() - 0.5);
+        }
+
+        function closeModal() { document.getElementById('export-modal').classList.add('hidden'); }
+
+        function copyToClipboard() {
+            const textArea = document.getElementById('output-code');
+            textArea.select();
+            document.execCommand('copy');
+            const btn = document.getElementById('copy-btn');
+            btn.innerText = "¡Copiado!";
+            setTimeout(() => btn.innerText = "Copiar Código", 2000);
+        }
+    </script>
+</body>
+</html>
